@@ -37,11 +37,12 @@ const Login = () => {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center gap-8 sm:justify-evenly max-sm:flex-col"
+      className="min-h-screen flex items-center justify-center gap-8 sm:justify-evenly max-sm:flex-col backdrop-blur-2xl"
       style={{
-        backgroundImage: "url('/assets/bgImage.svg')",
-        backgroundSize: "cover",
+        backgroundImage: `url(${assets.bg})`,
+        backgroundRepeat: "no-repeat",
         backgroundPosition: "center",
+        backgroundSize: "cover",
       }}
     >
       <img src={assets.logo_big} alt="" className="w-[min(30vw,250px)]" />
