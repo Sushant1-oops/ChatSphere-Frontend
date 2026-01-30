@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { AuthContext } from "./AuthContext";
 import toast from "react-hot-toast";
 
-
 export const ChatContext = createContext();
 
 export const ChatProvider = ({ children }) => {
@@ -18,9 +17,10 @@ export const ChatProvider = ({ children }) => {
       const { data } = await axios.get("/api/messages/users");
       if (data.success) {
         setUsers(data.users);
-        setUnseenMessages(data.unseenMessages);
+        setUnseenMessages(data.unseenMessages || {});
       }
     } catch (error) {
+      console.error("Error fetching users:", error);
       toast.error(error.message);
     }
   };
@@ -42,38 +42,66 @@ export const ChatProvider = ({ children }) => {
     try {
       const { data } = await axios.post(
         `/api/messages/send/${selectedUser._id}`,
-        messageData
+        messageData,
       );
       if (data.success) {
         setMessages((prev) => [...prev, data.newMessage]);
+        // Emit socket event for real-time delivery
+        socket?.emit("messageSent", {
+          to: selectedUser._id,
+          message: data.newMessage,
+        });
       }
     } catch (error) {
+      console.error("Error sending message:", error);
       toast.error(error.message);
     }
   };
 
-  // ✅ SOCKET LISTENER (FIXED)
- useEffect(() => {
-  if (!socket) return;
+  // ✅ SOCKET LISTENER FOR NEW MESSAGES AND ONLINE STATUS
+  useEffect(() => {
+    if (!socket) return;
 
-  const handleNewMessage = (newMessage) => {
-    if (selectedUser && newMessage.senderId.toString() === selectedUser._id.toString()) {
-      newMessage.seen = true;
-      setMessages(prev => [...prev, newMessage]);
-      axios.put(`/api/messages/mark/${newMessage._id}`);
-    } else {
-      setUnseenMessages(prev => ({
-        ...prev,
-        [newMessage.senderId]: (prev[newMessage.senderId] || 0) + 1
-      }));
-    }
-  };
+    // Listen for new messages
+    const handleNewMessage = (newMessage) => {
+      console.log("New message received:", newMessage);
 
-  socket.on("newMessage", handleNewMessage);
+      if (
+        selectedUser &&
+        newMessage.senderId.toString() === selectedUser._id.toString()
+      ) {
+        // Message is from the selected user
+        newMessage.seen = true;
+        setMessages((prev) => [...prev, newMessage]);
 
-  return () => socket.off("newMessage", handleNewMessage);
-}, [socket, selectedUser]);
+        // Mark message as seen
+        axios
+          .put(`/api/messages/mark/${newMessage._id}`)
+          .catch((err) => console.error("Error marking message as seen:", err));
+      } else {
+        // Message is from a different user, add to unseen
+        setUnseenMessages((prev) => ({
+          ...prev,
+          [newMessage.senderId]: (prev[newMessage.senderId] || 0) + 1,
+        }));
+      }
+    };
 
+    // Listen for online users updates
+    const handleOnlineUsers = (onlineUsers) => {
+      console.log("Online users updated:", onlineUsers);
+      // Refresh users list when online status changes
+      getUsers();
+    };
+
+    socket.on("newMessage", handleNewMessage);
+    socket.on("getOnlineUsers", handleOnlineUsers);
+
+    return () => {
+      socket.off("newMessage", handleNewMessage);
+      socket.off("getOnlineUsers", handleOnlineUsers);
+    };
+  }, [socket, selectedUser, axios]);
 
   const value = {
     messages,
