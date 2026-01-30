@@ -39,7 +39,7 @@ const Login = () => {
     <div
       className="min-h-screen flex items-center justify-center gap-8 sm:justify-evenly max-sm:flex-col backdrop-blur-2xl"
       style={{
-        backgroundImage: `url(${assets.bg})`,
+        backgroundImage: `url(${assets.bgImage})`,
         backgroundRepeat: "no-repeat",
         backgroundPosition: "center",
         backgroundSize: "cover",
